@@ -1,0 +1,50 @@
+.records-page {
+  box-sizing: border-box;
+  width: min(100%, 960px);
+  margin: 0 auto;
+  padding: 40px 32px 64px;
+  color: #17231e;
+  font-family: inherit;
+}
+.records-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+.records-eyebrow { margin: 0 0 8px; color: #58816e; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.records-header h1 { margin: 0; font-size: clamp(28px, 4vw, 36px); letter-spacing: -.04em; }
+.records-subtitle { margin: 8px 0 0; color: #68776f; font-size: 14px; }
+.records-count { flex: none; padding: 7px 12px; border-radius: 999px; background: #edf4ef; color: #426e56; font-size: 13px; font-weight: 600; }
+.records-list { display: grid; gap: 14px; }
+.expense-card { padding: 20px 22px; border: 1px solid #e3eae5; border-radius: 16px; background: #fff; box-shadow: 0 3px 14px rgb(25 54 38 / 4%); }
+.expense-main { min-width: 0; }
+.expense-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.expense-merchant-wrap { min-width: 0; }
+.expense-merchant { overflow: hidden; margin: 0; color: #20382b; font-size: 17px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.expense-date { display: block; margin-top: 5px; color: #78867e; font-size: 13px; }
+.reconciliation-badge { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; }
+.is-reconciled { background: #e8f5ec; color: #247143; }
+.is-pending { background: #fff4e5; color: #926019; }
+.expense-total-label { margin-top: 20px; color: #78867e; font-size: 12px; }
+.expense-total { margin-top: 3px; color: #183d29; font-size: 23px; font-weight: 700; letter-spacing: -.03em; }
+.payment-list { display: grid; gap: 8px; margin-top: 17px; padding-top: 14px; border-top: 1px solid #eef1ef; }
+.payment-list-title { color: #68776f; font-size: 12px; font-weight: 600; }
+.payment-row { display: flex; justify-content: space-between; gap: 12px; color: #36483d; font-size: 13px; }
+.payment-method { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.payment-amount { flex: none; font-weight: 600; }
+.expense-document { display: flex; flex-direction: column; gap: 5px; margin-top: 14px; color: #7c8881; font-size: 12px; }
+.discount-validation { color: #58745e; font-size: 11px; }
+.discount-validation.is-invalid { color: #a74740; font-weight: 600; }
+.discount-validation.is-pending { color: #936a36; }
+.records-state { display: flex; min-height: 180px; align-items: center; justify-content: center; gap: 10px; color: #68776f; font-size: 14px; }
+.records-error { padding: 20px; border: 1px solid #f0d2cf; border-radius: 14px; background: #fff8f7; color: #9b3832; text-align: center; }
+.records-empty { flex-direction: column; gap: 8px; border: 1px dashed #d9e3dc; border-radius: 16px; text-align: center; }
+.records-empty > span { color: #6d9a7c; font-size: 30px; }
+.records-empty strong { color: #30483a; font-size: 16px; }
+.records-empty p { margin: 0; color: #7a8880; font-size: 13px; }
+.records-spinner { width: 18px; height: 18px; border: 2px solid #dce9df; border-top-color: #48805a; border-radius: 50%; animation: records-spin .8s linear infinite; }
+@keyframes records-spin { to { transform: rotate(360deg); } }
+@media (max-width: 768px) {
+  .records-page { padding: 24px 16px 40px; }
+  .records-header { align-items: flex-start; margin-bottom: 20px; }
+  .records-subtitle { max-width: 250px; line-height: 1.5; }
+  .expense-card { padding: 17px 16px; border-radius: 13px; }
+  .expense-merchant { max-width: 58vw; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .records-spinner { animation-duration: 2s; } }
