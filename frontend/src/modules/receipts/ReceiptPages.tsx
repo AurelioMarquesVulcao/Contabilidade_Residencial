@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import './ReceiptPages.css';
 
-type Product = { code: string; name: string; quantity: string; unit: string; unit_price: string; discount: string; net?: string; track: boolean };
+type Product = { code: string; name: string; category?: string; quantity: string; unit: string; unit_price: string; discount: string; net?: string; track: boolean };
 type Fiscal = { company: string | null; cnpj: string | null; address: string | null; date: string | null;
   time: string | null; number?: string | null; series?: string | null; total: string | null;
   adjustment?: string; products: Product[]; items_validated: boolean; reviewed?: boolean };
 type Summary = { key: string; upload_id: string; company: string; date: string; total: string; has_items: boolean };
 type Detail = { key: string; upload_id: string; receipt: Fiscal | null; stocked_indexes: number[]; total: string };
-type PriceGroup = { id: string; name: string; unit: string; code: string; offers: { company: string; date: string; quantity: string; unit_price: string; receipt_key: string }[] };
+type PriceGroup = { id: string; name: string; unit: string; code: string; category: string; offers: { company: string; date: string; quantity: string; unit_price: string; receipt_key: string }[] };
 type StockItem = { id: string; name: string; unit: string; quantity: number; movements: { id: string; type: string; date: string; quantity_milli: number; reason: string }[] };
 const money = (v: string | number | null | undefined) => Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dateLabel = (s: string | null | undefined) => s ? s.split('-').reverse().join('/') : 'Não informada';
@@ -127,9 +127,9 @@ export function ReceiptsPage({ initialKey = '' }: { initialKey?: string }) {
                 required={k === 'company' || k === 'date' || k === 'total'} value={draft[k] ?? ''} onChange={e => field(k,e.target.value)} /></label>)}
           </div>
           {draft.products.map((p,i) => <fieldset key={i}><legend>Item {i+1}</legend><div className="receipt-fields">
-            {([['name','Produto','text'],['code','Código','text'],['quantity','Quantidade','number'],['unit_price','Preço unitário','number'],['discount','Desconto','number']] as const).map(([k,label,type]) =>
-              <label key={k}>{label}<input required={k !== 'code'} type={type} min={type === 'number' ? (k === 'quantity' ? '0.001' : '0') : undefined}
-                step={type === 'number' ? (k === 'quantity' ? '0.001' : '0.01') : undefined} value={p[k]} onChange={e => product(i,{[k]:e.target.value})} /></label>)}
+            {([['name','Produto','text'],['code','Código','text'],['category','Categoria (opcional)','text'],['quantity','Quantidade','number'],['unit_price','Preço unitário','number'],['discount','Desconto','number']] as const).map(([k,label,type]) =>
+              <label key={k}>{label}<input required={k !== 'code' && k !== 'category'} type={type} min={type === 'number' ? (k === 'quantity' ? '0.001' : '0') : undefined}
+                step={type === 'number' ? (k === 'quantity' ? '0.001' : '0.01') : undefined} value={p[k] ?? ''} onChange={e => product(i,{[k]:e.target.value})} /></label>)}
             <label>Unidade<select value={p.unit} onChange={e => product(i,{unit:e.target.value})}>{['UN','KG','L','LT','PC','CX'].map(u => <option key={u}>{u}</option>)}</select></label>
             <label className="receipt-check"><input type="checkbox" checked={p.track} onChange={e => product(i,{track:e.target.checked})} /> Incluir no estoque</label>
           </div><p>Líquido {money(net(p))}</p><button type="button" onClick={() => setDraft({ ...draft, products: draft.products.filter((_,j) => i !== j) })}>Remover item</button></fieldset>)}
@@ -145,21 +145,65 @@ export function ReceiptsPage({ initialKey = '' }: { initialKey?: string }) {
 
 export function PricesPage({ openReceipt }: { openReceipt: (key: string) => void }) {
   const [groups, setGroups] = useState<PriceGroup[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [selected, setSelected] = useState('');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  useEffect(() => { api<{items: PriceGroup[]}>('/api/product-prices').then(r => { setGroups(r.items); setSelected(r.items[0]?.id || ''); }).catch(e => setError(e.message)); }, []);
+  const [attempt, setAttempt] = useState(0);
+  const limit = 30;
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true); setError('');
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ q: query.trim(), category, offset: String(offset), limit: String(limit) });
+      api<{ items: PriceGroup[]; categories: string[]; total: number }>(`/api/product-prices?${params}`, { signal: controller.signal })
+        .then(r => {
+          if (controller.signal.aborted) return;
+          setGroups(r.items); setCategories(r.categories); setTotal(r.total);
+          setSelected(old => r.items.some(g => g.id === old) ? old : (r.items[0]?.id || ''));
+        })
+        .catch(e => { if (!controller.signal.aborted) { setError(e.message); setGroups([]); setTotal(0); setSelected(''); } })
+        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    }, query ? 250 : 0);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [query, category, offset, attempt]);
   const p = groups.find(x => x.id === selected);
   const offers = p?.offers.slice().sort((a,b) => Number(a.unit_price)-Number(b.unit_price)) || [];
   return <main className="receipt-page"><header><p className="receipt-eyebrow">COMPARAÇÃO</p><h1>Preços por <em>produto.</em></h1>
-    <p>Preços líquidos por unidade ou kg nas notas registradas.</p></header>
-    {error && <p role="alert">{error}</p>}<section className="receipt-panel">
-      <label className="receipt-form">Produto<select value={selected} onChange={e => setSelected(e.target.value)}>
-        {groups.map(g => <option key={g.id} value={g.id}>{g.name} · {g.unit}</option>)}</select></label>
-      {!p && <p>Revise uma nota fiscal para começar a comparar preços.</p>}
-      {p && <><h2>Histórico de preços</h2><div className="receipt-table-wrap"><table><thead><tr><th>Mercado</th><th>Data</th><th>Preço / {p.unit}</th><th>Nota</th></tr></thead>
-        <tbody>{offers.map((o,i) => <tr key={i}><td>{o.company} {Number(o.unit_price) === Number(offers[0].unit_price) && <span className="receipt-badge">Menor observado</span>}</td>
-          <td>{dateLabel(o.date)}</td><td>{money(o.unit_price)}</td><td><button onClick={() => openReceipt(o.receipt_key)}>Ver nota</button></td></tr>)}</tbody></table></div></>}
-    </section></main>;
+    <p>Busque produtos e compare preços líquidos por unidade ou kg nas notas revisadas.</p></header>
+    <section className="receipt-panel price-filters" aria-label="Filtros de produtos">
+      <label>Buscar produto ou categoria<input type="search" placeholder="Ex. arroz, hortifruti ou código" value={query}
+        onChange={e => { setQuery(e.target.value); setOffset(0); }} /></label>
+      <label>Categoria<select value={category} onChange={e => { setCategory(e.target.value); setOffset(0); }}>
+        <option value="">Todas as categorias</option>{categories.map(c => <option key={c}>{c}</option>)}
+      </select></label>
+    </section>
+    {error && <p className="receipt-error" role="alert">{error} <button onClick={() => setAttempt(n => n+1)}>Tentar novamente</button></p>}
+    {loading && <p role="status">Carregando produtos…</p>}
+    {!loading && !error && <div className="price-layout">
+      <section className="receipt-panel"><h2>Produtos</h2><p className="price-count">
+        {total ? `${offset+1}–${Math.min(offset+limit,total)} de ${total}` : 'Nenhum resultado'}
+      </p>
+        {groups.length === 0 ? <p>{query || category ? 'Nenhum produto corresponde à busca.' : 'Revise uma nota fiscal para começar.'}</p> :
+          <ul className="price-list">{groups.map(g => <li key={g.id}><button type="button" aria-pressed={selected === g.id}
+            onClick={() => setSelected(g.id)}><strong>{g.name}</strong><span>{g.category} · {g.unit}</span></button></li>)}</ul>}
+        {total > limit && <div className="receipt-actions"><button disabled={offset === 0} onClick={() => setOffset(Math.max(0,offset-limit))}>Anterior</button>
+          <button disabled={offset+limit >= total} onClick={() => setOffset(offset+limit)}>Próxima</button></div>}
+      </section>
+      <section className="receipt-panel"><h2>Histórico de preços</h2>
+        {!p ? <p>Selecione um produto para ver as ofertas.</p> : <>
+          <p><strong>{p.name}</strong> · {p.category}</p>
+          <div className="receipt-table-wrap"><table><thead><tr><th>Mercado</th><th>Data</th><th>Preço / {p.unit}</th><th>Nota</th></tr></thead>
+            <tbody>{offers.map((o,i) => <tr key={i}><td>{o.company} {Number(o.unit_price) === Number(offers[0].unit_price) && <span className="receipt-badge">Menor observado</span>}</td>
+              <td>{dateLabel(o.date)}</td><td>{money(o.unit_price)}</td><td><button onClick={() => openReceipt(o.receipt_key)}>Ver nota</button></td></tr>)}</tbody></table></div>
+        </>}
+      </section>
+    </div>}
+  </main>;
 }
 
 export function StockPage() {

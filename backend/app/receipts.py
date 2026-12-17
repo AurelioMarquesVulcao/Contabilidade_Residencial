@@ -6,12 +6,13 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from processor.fiscal_receipt import plain
+from .product_catalog import classify_product, search_catalog
 
 router = APIRouter(prefix="/api", tags=["receipts"])
 Positive = Annotated[Decimal, Field(gt=0, le=Decimal("1000000"), max_digits=12, decimal_places=3)]
@@ -26,6 +27,7 @@ class ProductEdit(BaseModel):
     unit_price: Money
     discount: Money = Decimal(0)
     track: bool = True
+    category: str = Field(default="", max_length=80)
 
 
 class ReceiptEdit(BaseModel):
@@ -131,7 +133,8 @@ def review_receipt(key: str, body: ReceiptEdit, request: Request):
         subtotal += net
         products.append({"code": p.code.strip(), "name": p.name.strip(), "quantity": str(p.quantity),
             "unit": p.unit, "unit_price": str(p.unit_price), "gross": str(gross),
-            "discount": str(p.discount), "net": str(net), "track": p.track})
+            "discount": str(p.discount), "net": str(net), "track": p.track,
+            "category": p.category.strip() or classify_product(p.name)})
     if subtotal + body.adjustment != body.total:
         raise HTTPException(422, "A soma dos itens e do ajuste deve corresponder ao total.")
     from .records_api.category_service import classify_merchant
@@ -210,7 +213,9 @@ def withdraw(body: Withdrawal, request: Request):
 
 
 @router.get("/product-prices")
-def product_prices(request: Request):
+def product_prices(request: Request, q: str = Query("", max_length=100),
+                   category: str = Query("", max_length=80),
+                   offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=100)):
     groups = {}
     for doc in request.app.state.receipt_documents.find(
         {"document_type": "nota_fiscal", "fiscal_receipt.reviewed": True},
@@ -224,9 +229,9 @@ def product_prices(request: Request):
                     continue
                 pid = product_key(product, fiscal)
                 group = groups.setdefault(pid, {"id": pid, "name": product["name"], "unit": product["unit"],
-                    "code": product.get("code"), "offers": []})
+                    "code": product.get("code"), "category": product.get("category") or classify_product(product["name"]), "offers": []})
                 group["offers"].append({"company": fiscal.get("company"), "date": fiscal.get("date"),
                     "quantity": str(qty), "unit_price": str(money(net / qty)), "receipt_key": doc["idempotency_key"]})
             except (KeyError, InvalidOperation, ZeroDivisionError):
                 continue
-    return {"items": sorted(groups.values(), key=lambda x: x["name"])}
+    return search_catalog(groups.values(), q, category, offset, limit)
