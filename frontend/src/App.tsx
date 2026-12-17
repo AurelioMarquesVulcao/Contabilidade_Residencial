@@ -2,6 +2,8 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Check, CloudUpload, FileImage, FileText, LoaderCircle, ShieldCheck, UploadCloud, X } from 'lucide-react';
 import RecordsPage from './modules/records/RecordsPage';
 import InsightsPage from './modules/insights/InsightsPage';
+import CategoriesPage from './modules/categories/CategoriesPage';
+import { ReceiptsPage, PricesPage, StockPage } from './modules/receipts/ReceiptPages';
 
 type UploadStatus = 'queued' | 'uploading' | 'processing' | 'success' | 'error';
 type UploadFile = { id: string; file: File; status: UploadStatus; progress: number; message?: string; processingMessage?: string };
@@ -12,11 +14,14 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
 }
 function accepted(file: File) {
-  return ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type);
+  return ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/heic', 'image/heif'].includes(file.type)
+    || /\.(heic|heif)$/i.test(file.name);
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState<'upload' | 'records' | 'insights'>('upload');
+  const [activePage, setActivePage] = useState<'upload' | 'records' | 'insights' | 'categories' | 'receipts' | 'prices' | 'stock'>('upload');
+  const [receiptKey, setReceiptKey] = useState('');
+  function openReceipt(key: string) { setReceiptKey(key); setActivePage('receipts'); }
   const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<UploadFile[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -52,7 +57,10 @@ export default function App() {
     for (const item of queued) {
       setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: 'uploading', progress: 15, message: undefined } : entry));
       try {
-        const body = new FormData(); body.append('files', item.file, item.file.name);
+        const body = new FormData();
+        const file = /\.(heic|heif)$/i.test(item.file.name) && !['image/heic','image/heif'].includes(item.file.type)
+          ? new File([item.file], item.file.name, { type: 'image/heic' }) : item.file;
+        body.append('files', file, file.name);
         const response = await fetch('/api/uploads', { method: 'POST', body });
         if (!response.ok) {
           let detail = `Falha no envio (${response.status}).`;
@@ -95,21 +103,29 @@ export default function App() {
           <button type="button" aria-current={activePage === 'upload' ? 'page' : undefined} onClick={() => setActivePage('upload')}>Enviar</button>
           <button type="button" aria-current={activePage === 'records' ? 'page' : undefined} onClick={() => setActivePage('records')}>Gastos</button>
           <button type="button" aria-current={activePage === 'insights' ? 'page' : undefined} onClick={() => setActivePage('insights')}>Insights</button>
+          <button type="button" aria-current={activePage === 'categories' ? 'page' : undefined} onClick={() => setActivePage('categories')}>Categorias</button>
+          <button type="button" aria-current={activePage === 'receipts' ? 'page' : undefined} onClick={() => { setReceiptKey(''); setActivePage('receipts'); }}>Notas fiscais</button>
+          <button type="button" aria-current={activePage === 'prices' ? 'page' : undefined} onClick={() => setActivePage('prices')}>Preços</button>
+          <button type="button" aria-current={activePage === 'stock' ? 'page' : undefined} onClick={() => setActivePage('stock')}>Estoque</button>
         </nav>
         <div className="private-label"><ShieldCheck size={16} strokeWidth={1.8} /><span>Área privada</span></div>
       </header>
-      {activePage === 'records' && <RecordsPage />}
+      {activePage === 'records' && <RecordsPage openReceipt={openReceipt} />}
+      {activePage === 'receipts' && <ReceiptsPage initialKey={receiptKey} />}
+      {activePage === 'prices' && <PricesPage openReceipt={openReceipt} />}
+      {activePage === 'stock' && <StockPage />}
       {activePage === 'insights' && <InsightsPage />}
+      {activePage === 'categories' && <CategoriesPage />}
       {activePage === 'upload' && <section className="upload-page" id="inicio">
         <div className="eyebrow"><span className="eyebrow-line" /> ORGANIZAÇÃO DA CASA, UM DOCUMENTO DE CADA VEZ</div>
         <h1>Envie seus <em>comprovantes.</em></h1>
         <p className="intro">Adicione notas e recibos para manter tudo organizado em um só lugar.</p>
         <div className={`dropzone ${dragging ? 'dropzone-active' : ''}`} onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false); }} onDrop={onDrop}>
-          <input ref={inputRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" multiple onChange={onInput} aria-label="Selecionar imagens ou PDFs" />
+          <input ref={inputRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/gif,image/webp,image/heic,image/heif,.heic,.heif,application/pdf" multiple onChange={onInput} aria-label="Selecionar imagens ou PDFs" />
           <div className="upload-icon"><CloudUpload size={27} strokeWidth={1.65} /></div>
           <h2>{dragging ? 'Solte os arquivos aqui' : 'Arraste seus arquivos para cá'}</h2>
           <p>ou <button className="text-button" type="button" onClick={() => inputRef.current?.click()}>escolha no dispositivo</button></p>
-          <div className="format-hint"><span>PDF</span><span>JPG</span><span>PNG</span><i /> Até 10 MB por arquivo</div>
+          <div className="format-hint"><span>PDF</span><span>JPG</span><span>PNG</span><span>HEIC</span><i /> Até 10 MB por arquivo</div>
         </div>
         <div className="privacy-note"><ShieldCheck size={17} /><span>Seus documentos são enviados com segurança e usados apenas para organizar suas contas.</span></div>
         {notice && <p className="notice" role="status">{notice}</p>}

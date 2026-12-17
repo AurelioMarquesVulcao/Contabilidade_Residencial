@@ -10,7 +10,7 @@ Aplicação pessoal para receber comprovantes e movimentações, processar os ar
 
 ## Desenvolvimento local
 
-Requisitos: Python 3.11+, Node.js 20+, MongoDB e Tesseract com idiomas `por` e `eng`.
+Requisitos: Python 3.11+, Node.js 20+, MongoDB, Tesseract com idiomas `por` e `eng`, e Poppler (`pdftotext`) para extratos PDF com texto embutido.
 
 ```bash
 cd backend
@@ -40,9 +40,21 @@ O backend aceita imagens e PDFs em `POST /api/uploads`. Após gravar o arquivo, 
 - `expenses`: uma compra/nota corresponde a no máximo um gasto, com chave idempotente.
 - `payments`: cartão, vale, Pix etc. associados ao gasto, nunca somados como novas despesas.
 
-Quando o OCR reconhece subtotal, desconto e total líquido, o documento guarda os três e indica se `subtotal - desconto = total`. Faturas/extratos/prints de atividade são classificados como documentos pendentes e não viram gastos pelo valor agregado. O vínculo automático dos lançamentos de um extrato com uma nota individual ainda exige uma etapa de revisão; não se afirma conciliação apenas por semelhança de valor.
+Quando o OCR reconhece subtotal, desconto e total líquido, o documento guarda os três e indica se `subtotal - desconto = total`. Totais agregados de faturas e extratos nunca viram despesas; históricos com transações individuais seguem a classificação por linha abaixo. A conciliação entre comprovante e lançamento bancário ainda não é presumida apenas por semelhança de valor.
 
-Tesseract executa localmente, sem serviços externos pagos. OCR e normalização são heurísticos e precisam de revisão; não substituem validação fiscal. PDF é aceito no upload, mas permanece `pending` até haver suporte OCR para PDF. O processamento atual prioriza comprovantes com um total; não promete extrair todos os itens de toda nota nem associar automaticamente movimentações múltiplas de extratos. Dados pessoais não devem ser adicionados a fixtures ou commits públicos; os testes usam conteúdo sintético.
+Capturas de histórico bancário e cartão são classificadas por linha: compras identificadas entram como despesas idempotentes; Pix recebido, Pix enviado, estorno e pagamento de fatura ficam separados e não são contados como uma nova compra. Capturas sobrepostas deduplicam por data, hora, descrição, valor e tipo. Linhas sem data/hora ou identificação confiável permanecem para revisão; telas de atividade da Uber servem como comprovantes de apoio e não são somadas outra vez ao histórico bancário.
+
+Tesseract e Poppler executam localmente, sem envio a serviços externos. PDFs de extrato Neon no formato textual “Extrato por período” têm seus lançamentos individuais extraídos; PDFs digitalizados sem texto embutido permanecem pendentes e exigem OCR de PDF. PIX recebido, resgate/aplicação, transferência e pagamento de fatura não entram como compra; PIX enviado a comerciantes reconhecidos pode ser classificado como despesa. Estornos são registrados como valores negativos. A classificação é heurística e deve ser revisada; não substitui validação fiscal nem garante conciliação automática de todo pagamento. Dados pessoais não devem ser adicionados a fixtures ou commits públicos; os testes usam conteúdo sintético.
+
+## Notas fiscais, preços e estoque
+
+O envio aceita imagens HEIC/HEIF além dos formatos existentes. O OCR local extrai dados da empresa, data, hora, endereço e itens da nota. O total da nota gera um único gasto. Na tela **Notas fiscais**, revise os campos e os itens antes de adicionar ao estoque. A comparação usa preços líquidos por unidade ou kg das notas revisadas. Em **Estoque**, registre baixas por consumo ou perda.
+
+As coleções existentes continuam armazenando documentos e gastos. A coleção `inventory` guarda saldos e movimentações. Notas antigas podem ser reprocessadas pela tela. A leitura depende da qualidade da imagem e exige revisão dos códigos e valores.
+
+O backend lê `backend/.env` quando presente. Configure `MONGODB_URI`, `MONGODB_DATABASE` e `UPLOAD_STORAGE_DIR` nesse arquivo local ou no ambiente do processo. O arquivo deve permanecer fora do Git. `GET /api/health` verifica o acesso ao banco.
+
+No Debian, o arquivo `ecosystem.config.cjs` inicia a API e a prévia do frontend pelo PM2. Faça o build do frontend antes de iniciar. Defina `WEB_HOST` para o endereço de rede desejado. A API escuta apenas em loopback.
 
 ## Testes
 

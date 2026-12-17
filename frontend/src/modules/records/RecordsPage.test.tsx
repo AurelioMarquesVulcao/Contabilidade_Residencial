@@ -19,7 +19,7 @@ describe('RecordsPage', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Carregando gastos');
     expect(await screen.findByText('Mercado Central')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/expenses?limit=100', expect.any(Object));
+    expect(fetchMock).toHaveBeenCalledWith('/api/expenses?limit=100&offset=0', expect.any(Object));
     expect(screen.getByText('Conciliado')).toBeInTheDocument();
     expect(screen.getByText('Valor do gasto').nextElementSibling).toHaveTextContent('R$ 120,00');
     expect(screen.getByText('Pagamentos associados')).toBeInTheDocument();

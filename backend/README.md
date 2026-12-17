@@ -18,6 +18,8 @@ uvicorn app.main:app --reload
 
 MongoDB deve estar disponível localmente. A coleção `uploads` é criada pelo driver conforme necessário. `POST /api/uploads` recebe formulário `multipart/form-data` com um ou mais campos `files`. Resposta `201` inclui identificador, nome original, tipo, tamanho, estado `stored` e data UTC para verificar o resultado. Erros de validação retornam `400`. Arquivo armazenado é removido caso não seja possível persistir os metadados.
 
+Para extratos PDF textuais, o executável Poppler `pdftotext` precisa estar instalado no sistema. A extração é local; PDF digitalizado sem camada de texto fica pendente, sem enviar conteúdo a terceiros.
+
 Exemplo sintético de chamada:
 
 ```bash
@@ -37,9 +39,9 @@ Os testes usam fixtures sintéticas, `tmp_path` e um repositório em memória; n
 
 ## Processamento de uploads
 
-`POST /api/processing/{upload_id}` processa um upload previamente salvo. Imagens são lidas do caminho local registrado no upload e passam pelo TesseractOCR local; o texto extraído é normalizado e persistido em `documents`, com uma despesa principal em `expenses` e zero ou mais meios de pagamento associados em `payments`. PDF é registrado com `status: pending` e `reason: pdf_ocr_unsupported` até haver suporte OCR.
+`POST /api/processing/{upload_id}` processa um upload previamente salvo. Imagens passam pelo TesseractOCR local. PDFs com texto embutido passam pelo `pdftotext` local; extratos Neon “Extrato por período” são classificados linha a linha e registrados como `bank_statement_pdf`. Entradas, movimentações internas e pagamentos de fatura ficam fora das despesas; estornos são negativos. PDFs sem texto embutido ficam `pending` com `reason: pdf_text_not_found_ocr_required`; outros formatos de PDF continuam pendentes para classificação futura.
 
-A chave `idempotency_key` vem do hash SHA-256 do texto OCR normalizado (para PDFs, usa o ID do upload). Ela é única por documento/despesa; cada pagamento usa a chave do documento mais seu índice. Índices únicos e gravações upsert/setOnInsert tornam chamadas repetidas idempotentes: pagamentos não são convertidos em despesas, e um comprovante tem no máximo uma despesa principal.
+A chave `idempotency_key` vem do hash SHA-256 do texto normalizado do documento; cada lançamento bancário usa data, hora, comerciante, valor e tipo, com sufixo determinístico para linhas idênticas repetidas no mesmo extrato. Índices únicos e gravações upsert/setOnInsert tornam chamadas repetidas idempotentes e permitem deduplicar lançamentos sobrepostos entre extrato e capturas.
 
 ## Consultas read-only de despesas e insights
 

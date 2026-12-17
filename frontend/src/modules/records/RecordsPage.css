@@ -38,6 +38,10 @@
 .records-empty > span { color: #6d9a7c; font-size: 30px; }
 .records-empty strong { color: #30483a; font-size: 16px; }
 .records-empty p { margin: 0; color: #7a8880; font-size: 13px; }
+.records-load-more { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0; }
+.records-load-more button { border: 1px solid #dfe7de; border-radius: 8px; background: #fff; color: #55745c; padding: 10px 16px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.records-load-more button:disabled { opacity: .6; cursor: wait; }
+.records-load-more p { margin: 0; color: #a35e52; font-size: 11px; }
 .records-spinner { width: 18px; height: 18px; border: 2px solid #dce9df; border-top-color: #48805a; border-radius: 50%; animation: records-spin .8s linear infinite; }
 @keyframes records-spin { to { transform: rotate(360deg); } }
 @media (max-width: 768px) {

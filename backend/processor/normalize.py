@@ -9,7 +9,7 @@ from typing import Optional
 from .models import PaymentCandidate, ReceiptCandidate
 
 _MONEY = re.compile(r"(?:R\$\s*)?(-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+,\d{2})")
-_DATE = re.compile(r"\b(\d{2})[/.](\d{2})[/.](\d{4})\b")
+_DATE = re.compile(r"\b(\d{2})[/.](\d{2})[/.](\d{4}|\d{2})\b")
 
 
 def _plain(value: str) -> str:
@@ -110,7 +110,15 @@ def normalize_receipt(text: str) -> ReceiptCandidate:
 
     merchant = None
     skip_words = ("cnpj", "cpf", "nota fiscal", "danfe", "nfc-e", "nf-e", "chave de acesso")
-    for line in lines[:6]:
+    # Prefer the seller's legal/trade name over noisy OCR fragments near the top
+    # of photographed NFC-e receipts (often the first several lines are garbled).
+    merchant_markers = ("supermercado", "market", "mercado", "comercio", "comercial", "restaurante", "farmacia", "drogaria", "ltda", "s/a")
+    candidates = lines[:16]
+    merchant = next((line for line in candidates
+                     if any(marker in _plain(line) for marker in merchant_markers)
+                     and not any(word in _plain(line) for word in skip_words)
+                     and not _DATE.search(line) and not _MONEY.search(line)), None)
+    for line in candidates if merchant is None else []:
         plain_line = _plain(line)
         if len(line) >= 2 and not any(word in plain_line for word in skip_words) and not _DATE.search(line) and not _MONEY.search(line):
             merchant = line
@@ -121,7 +129,7 @@ def normalize_receipt(text: str) -> ReceiptCandidate:
         found = _DATE.search(line)
         if found:
             day, month, year = found.groups()
-            date = f"{year}-{month}-{day}"
+            date = f"{'20' + year if len(year) == 2 else year}-{month}-{day}"
             break
 
     invoice_number = None

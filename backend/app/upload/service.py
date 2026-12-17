@@ -13,6 +13,8 @@ ALLOWED_TYPES = {
     "image/png": ".png",
     "image/gif": ".gif",
     "image/webp": ".webp",
+    "image/heic": ".heic",
+    "image/heif": ".heif",
 }
 _SIGNATURES = {
     "application/pdf": (b"%PDF-",),
@@ -20,6 +22,8 @@ _SIGNATURES = {
     "image/png": (b"\x89PNG\r\n\x1a\n",),
     "image/gif": (b"GIF87a", b"GIF89a"),
     "image/webp": (b"RIFF",),
+    "image/heic": (),
+    "image/heif": (),
 }
 
 
@@ -103,6 +107,10 @@ class UploadService:
 
     @staticmethod
     def _matches_signature(content_type: str, header: bytes) -> bool:
+        if content_type in {"image/heic", "image/heif"}:
+            return header[4:8] == b"ftyp" and header[8:12] in {
+                b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"msf1", b"heif"
+            }
         signatures = _SIGNATURES[content_type]
         if content_type == "image/webp":
             return header.startswith(b"RIFF") and header[8:12] == b"WEBP"

@@ -13,6 +13,27 @@ class OCRResult:
 
 
 @dataclass(frozen=True)
+class OCRWord:
+    text: str
+    left: int
+    top: int
+    width: int
+    height: int
+    confidence: float
+
+    @property
+    def center_y(self) -> float:
+        return self.top + self.height / 2
+
+
+@dataclass(frozen=True)
+class OCRLayout:
+    width: int
+    height: int
+    words: tuple[OCRWord, ...]
+
+
+@dataclass(frozen=True)
 class PaymentCandidate:
     """Payment instrument/method linked to a purchase; never an expense itself."""
 

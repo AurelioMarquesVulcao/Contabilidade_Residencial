@@ -12,8 +12,8 @@ class RecordsFake:
         self.docs = {"k1": {"idempotency_key": "k1", "document_type": "receipt", "status": "processed", "warnings": [], "upload_id": "up1", "source_text": "hidden"}}
         self.payments = {"k1": [{"method": "pix", "amount": "50.00", "raw_label": "PIX 50,00", "document_idempotency_key": "k1"}], "k2": []}
 
-    def list_expenses(self, limit):
-        return self.expenses[:limit]
+    def list_expenses(self, limit, offset=0):
+        return self.expenses[offset:offset + limit]
 
     def get_related(self, keys):
         return ({k: self.docs[k] for k in keys if k in self.docs}, {k: self.payments.get(k, []) for k in keys})

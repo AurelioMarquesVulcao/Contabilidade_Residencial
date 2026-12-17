@@ -13,6 +13,7 @@ class MongoProcessingRepository:
         if self._indexes_ready:
             return
         self.documents.create_index("idempotency_key", unique=True)
+        self.documents.create_index("fiscal_receipt.fingerprint", sparse=True)
         self.expenses.create_index("idempotency_key", unique=True)
         self.payments.create_index("idempotency_key", unique=True)
         self._indexes_ready = True
@@ -27,10 +28,14 @@ class MongoProcessingRepository:
             document.pop("_id", None)
         return document
 
+    def get_document_by_upload(self, upload_id: str):
+        document = self.documents.find_one({"upload_id": upload_id})
+        if document is not None:
+            document.pop("_id", None)
+        return document
+
     def save_document(self, document: dict) -> bool:
-        result = self.documents.update_one(
-            {"idempotency_key": document["idempotency_key"]}, {"$setOnInsert": document}, upsert=True
-        )
+        result = self.documents.update_one({"idempotency_key": document["idempotency_key"]}, {"$set": document}, upsert=True)
         return bool(result.upserted_id)
 
     def save_expense(self, expense: dict) -> None:
@@ -38,3 +43,12 @@ class MongoProcessingRepository:
 
     def save_payment(self, payment: dict) -> None:
         self.payments.update_one({"idempotency_key": payment["idempotency_key"]}, {"$setOnInsert": payment}, upsert=True)
+
+    def update_fiscal_expense(self, key: str, fields: dict) -> None:
+        self.expenses.update_one({"idempotency_key": key}, {"$set": fields})
+
+    def get_fiscal_document(self, fingerprint: str):
+        doc = self.documents.find_one({"fiscal_receipt.fingerprint": fingerprint})
+        if doc:
+            doc.pop("_id", None)
+        return doc

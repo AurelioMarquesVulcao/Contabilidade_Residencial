@@ -21,8 +21,10 @@ class RecordsService:
     def __init__(self, repository):
         self.repository = repository
 
-    def expenses(self, limit: int):
-        rows = self.repository.list_expenses(limit)
+    def expenses(self, limit: int, offset: int = 0):
+        rows = self.repository.list_expenses(limit + 1, offset)
+        has_more = len(rows) > limit
+        rows = rows[:limit]
         keys = [row.get("idempotency_key") for row in rows if row.get("idempotency_key")]
         docs, payments_by_key = self.repository.get_related(keys)
         items = []
@@ -36,6 +38,9 @@ class RecordsService:
                 "id": _id(row.get("_id", key)), "merchant": row.get("merchant"),
                 "amount": row.get("amount"), "currency": row.get("currency"),
                 "purchase_date": row.get("purchase_date"), "created_at": row.get("created_at"),
+                "purchase_time": row.get("purchase_time"), "address": row.get("address"),
+                "cnpj": row.get("cnpj"), "category": row.get("category"),
+                "receipt_key": key if doc and doc.get("document_type") == "nota_fiscal" else None,
                 "document": None if doc is None else {
                     "document_type": doc.get("document_type"), "status": doc.get("status"),
                     "warnings": doc.get("warnings", []), "upload_id": _id(doc.get("upload_id")),
@@ -45,7 +50,8 @@ class RecordsService:
                 "payments": [{"method": p.get("method"), "amount": p.get("amount"), "raw_label": p.get("raw_label")} for p in payments],
                 "reconciliation": {"payments_total": _number(payment_total), "matches": payment_total == expense_amount if payments else None},
             })
-        return {"items": items}
+        next_offset = offset + len(items)
+        return {"items": items, "has_more": has_more, "next_offset": next_offset}
 
     def insights(self, month: str):
         year, month_num = map(int, month.split("-"))
