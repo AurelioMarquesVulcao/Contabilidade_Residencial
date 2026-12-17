@@ -67,3 +67,16 @@ npm run build
 ```
 
 O teste Mongo/OCR ponta a ponta é marcado `integration` e só roda quando `TEST_MONGODB_URI` aponta para uma instância descartável isolada. Ele cria e remove um banco com nome `contabilidade_residencial_test_*`; nunca aponte esse teste para a base de uso pessoal.
+
+## MongoDB exclusivo no Debian
+
+A instalação no Debian usa MongoDB autenticado em `127.0.0.1:27018`, com
+usuário `contabilidade_app` limitado a `readWrite` no banco
+`contabilidade_residencial`. A API recebe a URI pelo arquivo ignorado
+`backend/.env`, com permissão 0600. As credenciais administrativas ficam em
+`~/.local/state/contabilidade-residencial/mongodb-credentials.json`, também
+com permissão 0600. Mantenha esses arquivos fora do Git e faça backup seguro.
+
+O processo MongoDB pode ser iniciado pelo PM2 com
+`pm2 start ecosystem.mongo.config.cjs` após a inicialização dos usuários.
+A instância tem armazenamento próprio e não importa dados de outras instâncias.

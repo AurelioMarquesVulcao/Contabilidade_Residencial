@@ -1,5 +1,6 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Check, CloudUpload, FileImage, FileText, LoaderCircle, ShieldCheck, UploadCloud, X } from 'lucide-react';
+import Dashboard from './modules/dashboard/Dashboard';
 import RecordsPage from './modules/records/RecordsPage';
 import InsightsPage from './modules/insights/InsightsPage';
 import CategoriesPage from './modules/categories/CategoriesPage';
@@ -18,10 +19,31 @@ function accepted(file: File) {
     || /\.(heic|heif)$/i.test(file.name);
 }
 
+type Page = 'dashboard' | 'upload' | 'records' | 'insights' | 'categories' | 'receipts' | 'prices' | 'stock';
+const routes: Record<Page, string> = { dashboard: 'inicio', upload: 'enviar', records: 'gastos', insights: 'insights', categories: 'categorias', receipts: 'notas', prices: 'precos', stock: 'estoque' };
+function pageFromHash(): Page {
+  const slug = window.location.hash.slice(1).split('/')[0].toLowerCase();
+  return (Object.keys(routes) as Page[]).find(page => routes[page] === slug) || 'dashboard';
+}
+
 export default function App() {
-  const [activePage, setActivePage] = useState<'upload' | 'records' | 'insights' | 'categories' | 'receipts' | 'prices' | 'stock'>('upload');
-  const [receiptKey, setReceiptKey] = useState('');
-  function openReceipt(key: string) { setReceiptKey(key); setActivePage('receipts'); }
+  const [activePage, updatePage] = useState<Page>(pageFromHash);
+  function setActivePage(page: Page) {
+    updatePage(page);
+    if (window.location.hash !== '#' + routes[page]) window.location.hash = routes[page];
+  }
+  useEffect(() => {
+    const onHashChange = () => {
+      updatePage(pageFromHash());
+      setReceiptKey(window.location.hash.startsWith('#notas/') ? window.location.hash.slice(7) : '');
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+  const [receiptKey, setReceiptKey] = useState(() => window.location.hash.startsWith('#notas/') ? window.location.hash.slice(7) : '');
+  function openReceipt(key: string) {
+    setReceiptKey(key); updatePage('receipts'); window.location.hash = 'notas/' + key;
+  }
   const inputRef = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<UploadFile[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -64,7 +86,7 @@ export default function App() {
         const response = await fetch('/api/uploads', { method: 'POST', body });
         if (!response.ok) {
           let detail = `Falha no envio (${response.status}).`;
-          try { const result = await response.json(); if (typeof result.message === 'string') detail = result.message; } catch { /* resposta sem JSON */ }
+          try { const result = await response.json(); if (typeof result.detail === 'string') detail = result.detail; else if (typeof result.message === 'string') detail = result.message; } catch { /* resposta sem JSON */ }
           throw new Error(detail);
         }
         const uploaded = await response.json() as { files?: Array<{ id?: string }> };
@@ -100,6 +122,7 @@ export default function App() {
       <header className="topbar">
         <a className="brand" href="#inicio" aria-label="Contabilidade Residencial, início"><span className="brand-mark"><span /><span /><span /><span /></span><span>casa<span className="brand-dot">.</span>conta</span></a>
         <nav className="main-nav" aria-label="Navegação principal">
+          <button type="button" aria-current={activePage === 'dashboard' ? 'page' : undefined} onClick={() => setActivePage('dashboard')}>Início</button>
           <button type="button" aria-current={activePage === 'upload' ? 'page' : undefined} onClick={() => setActivePage('upload')}>Enviar</button>
           <button type="button" aria-current={activePage === 'records' ? 'page' : undefined} onClick={() => setActivePage('records')}>Gastos</button>
           <button type="button" aria-current={activePage === 'insights' ? 'page' : undefined} onClick={() => setActivePage('insights')}>Insights</button>
@@ -110,8 +133,9 @@ export default function App() {
         </nav>
         <div className="private-label"><ShieldCheck size={16} strokeWidth={1.8} /><span>Área privada</span></div>
       </header>
+      {activePage === 'dashboard' && <Dashboard navigate={setActivePage} openReceipt={openReceipt} />}
       {activePage === 'records' && <RecordsPage openReceipt={openReceipt} />}
-      {activePage === 'receipts' && <ReceiptsPage initialKey={receiptKey} />}
+      {activePage === 'receipts' && <ReceiptsPage key={receiptKey} initialKey={receiptKey} />}
       {activePage === 'prices' && <PricesPage openReceipt={openReceipt} />}
       {activePage === 'stock' && <StockPage />}
       {activePage === 'insights' && <InsightsPage />}

@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => { window.history.replaceState(null, '', '#enviar'); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
 
 describe('tela de upload', () => {
   it('seleciona imagem e PDF e mostra nome e tamanho', async () => {
